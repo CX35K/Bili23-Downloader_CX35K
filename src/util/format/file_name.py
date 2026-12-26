@@ -18,10 +18,28 @@ logger = logging.getLogger(__name__)
 # 也不能让任务带着空文件名建出来
 FALLBACK_RULE = "{leaf_title}"
 
+# 用户可能在输入框里连扩展名一起填（"标题.mp4"）。最终扩展名由下载流程
+# 自动追加，这里只剥掉一层大家都认识的媒体/附加文件扩展名，免得落成
+# "标题.mp4.mp4"。不认识的 ".xxx" 视为标题本身的一部分
+KNOWN_OUTPUT_EXTENSIONS = {
+    "mp4", "mkv", "flv", "mov", "avi", "ts",
+    "m4a", "mp3", "flac", "wav", "aac", "ogg", "opus",
+    "jpg", "jpeg", "png", "webp",
+    "ass", "srt", "xml", "json", "nfo",
+}
+
+# Windows 保留设备名。即使带扩展名（CON.txt）也不能作为文件名
+WINDOWS_RESERVED_NAMES = {
+    "CON", "PRN", "AUX", "NUL",
+    *(f"COM{i}" for i in range(1, 10)),
+    *(f"LPT{i}" for i in range(1, 10)),
+}
+
 class FileNameFormatter:
     def __init__(self):
         self.type_id = None
         self.rule = None
+        self.custom_name = None
         self.variable_data: dict = {}
 
         self.attribute = None
@@ -31,6 +49,9 @@ class FileNameFormatter:
 
     def set_rule(self, rule: str):
         self.rule = rule
+
+    def set_custom_name(self, name: str):
+        self.custom_name = self.sanitize_custom_name(name)
 
     def set_variable_data(self, data: TaskInfo | dict):
         if isinstance(data, TaskInfo):
@@ -45,6 +66,10 @@ class FileNameFormatter:
 
     def format(self):
         try:
+            if self.custom_name:
+                # 自定义文件名是完整的落盘名：不再套规则，也不进任何子目录
+                return self.custom_name
+
             if not self.rule:
                 self.rule = self.get_rule_from_config(self.type_id)
 
@@ -71,6 +96,39 @@ class FileNameFormatter:
             logger.exception("格式化文件名时发生错误")
 
             return None
+
+    @staticmethod
+    def sanitize_custom_name(name: str) -> str:
+        """把输入框里的文件名清洗成可用的单层文件名；无效时返回空串"""
+        if not isinstance(name, str):
+            return ""
+
+        # 与标题清洗一致：路径分隔符等非法字符一律换成下划线，绝不生成子目录
+        name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name).strip()
+
+        # 末尾的点和空格在 Windows 上会被静默丢弃，提前去掉，避免界面显示与实际落盘不一致
+        name = name.rstrip(". ")
+
+        if not name:
+            return ""
+
+        # 用户把扩展名一起填进来时剥掉一层（扩展名由下载流程决定并追加）
+        stem, dot, suffix = name.rpartition(".")
+        if dot and stem and suffix.lower() in KNOWN_OUTPUT_EXTENSIONS:
+            name = stem.rstrip(". ")
+
+        if not name:
+            return ""
+
+        # Windows 保留设备名（CON、NUL、COM1 …）不能作为文件或目录名
+        if name.split(".", 1)[0].upper() in WINDOWS_RESERVED_NAMES:
+            name = "_" + name
+
+        # NTFS 单个名称上限 255 个字符；附加文件还会再接限定词和后缀，
+        # 留足余量。按字符数截断对中文名也安全（远低于上限）
+        name = name[:150].rstrip(". ")
+
+        return name
 
     @staticmethod
     def __sanitize_component(value):

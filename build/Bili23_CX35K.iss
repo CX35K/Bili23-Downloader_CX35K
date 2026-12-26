@@ -4,7 +4,7 @@
 ; 这样既可以用 build\make_installer.ps1 一键构建，也可以手动：
 ;
 ;   ISCC.exe Bili23_CX35K.iss /DPayloadDir="C:\payload" /DExtraDir="C:\extra" ^
-;            /DOutputDir=".\release" /DMyAppVersion="2.20.0"
+;            /DOutputDir=".\release" /DMyAppVersion="2.21.0"
 ;
 ; 说明：
 ;   * 安装目录只放运行时 + 补丁层，不放任何开发期备份；
@@ -13,7 +13,7 @@
 ;   * 用户数据（配置/登录/任务库）不在安装包内，卸载时也不会删除。
 
 #ifndef MyAppVersion
-  #define MyAppVersion "2.20.0"
+  #define MyAppVersion "2.21.0"
 #endif
 
 #ifndef PayloadDir

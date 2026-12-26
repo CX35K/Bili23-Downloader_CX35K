@@ -93,7 +93,7 @@ def main_test():
 
         check("关于页含新名字", NEW_NAME in joined)
         check("关于页含改进说明", NOTE in joined, joined[:300])
-        check("关于页仍显示版本号", "2.20.0" in joined)
+        check("关于页仍显示版本号", "2.21.0" in joined)
 
         screenshot("43_about_renamed.png")
 

@@ -23,6 +23,7 @@ from util.common.runtime import runtime
 
 from util.parse.worker import ParseWorker, ProgressParseWorker, needs_wbi_signature
 from util.parse.parser.base import ensure_wbi_keys, wbi_keys_ready
+from util.parse.episode.tree import Attribute
 from util.parse.search_url import build_search_url
 from util.parse.preview.previewer import Previewer
 from util.parse.preview.info import PreviewerInfo
@@ -374,11 +375,15 @@ class ParseInterface(QFrame):
         if not self.check_preview_info():
             return
 
+        custom_file_name = None
+
         if config.get(config.show_download_options_dialog):
-            dialog = self.show_download_options_dialog()
+            dialog = self.show_download_options_dialog(for_download = True)
 
             if not dialog.exec():
                 return
+
+            custom_file_name = dialog.custom_file_name
 
         # 获取选中的下载项    
         checked_episodes_list = self.parse_list.get_checked_items(to_dict = True, mark_as_downloaded = True)
@@ -388,7 +393,17 @@ class ParseInterface(QFrame):
         # 把本次选定的规则随任务一起带下去。收藏夹、个人空间的条目要二次解析，
         # ReparseWorker 会原样转发 options，届时不必再依赖此刻的全局状态 ——
         # 那时用户可能已经解析了别的链接，全局状态早被重置了
-        options = {"naming_rule_ids": runtime.naming.target_rule_ids} if runtime.naming.target_rule_ids else None
+        options = {}
+
+        if runtime.naming.target_rule_ids:
+            options["naming_rule_ids"] = runtime.naming.target_rule_ids
+
+        # 自定义文件名只对本次下载有效，不写回配置；留空时不传，
+        # 任务仍按上面选定的命名规则生成文件名
+        if custom_file_name:
+            options["custom_file_name"] = custom_file_name
+
+        options = options or None
 
         # 添加到下载队列
         signal_bus.download.create_task.emit(checked_episodes_list, True, options)
@@ -775,10 +790,26 @@ class ParseInterface(QFrame):
 
         return {type_id for type_id in type_ids if type_id is not None}
 
-    def show_download_options_dialog(self):
+    def show_download_options_dialog(self, for_download: bool = False):
         from ..dialog.download_options.dialog import DownloadOptionsDialog
 
-        dialog = DownloadOptionsDialog(self.main_window, self.get_checked_type_ids())
+        custom_name_context = None
+
+        if for_download:
+            # 对话框弹出时勾选已固定（模态期间无法再改勾选）。只有恰好选中
+            # 一条时才允许自定义文件名：批量同名会互相覆盖。来自收藏夹、空间、
+            # 历史等列表的条目还要二次解析，可能拆出多个视频，同样不给自定义
+            checked_items = self.parse_list.get_checked_items(to_dict = True)
+            single_item = checked_items[0] if len(checked_items) == 1 else None
+            allow_custom = bool(single_item) and not bool(single_item.get("attribute", 0) & Attribute.NEED_PARSE_BIT)
+
+            custom_name_context = {
+                "count": len(checked_items),
+                "title": single_item.get("title", "") if single_item else "",
+                "allow_custom": allow_custom
+            }
+
+        dialog = DownloadOptionsDialog(self.main_window, self.get_checked_type_ids(), custom_name_context)
         
         return dialog
 

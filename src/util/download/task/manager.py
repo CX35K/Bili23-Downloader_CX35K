@@ -193,12 +193,20 @@ class TaskManager:
         task_info.Naming.rule_id = rule_id
         task_info.Naming.rule = rule
         task_info.Naming.type_id = int(type_id) if type_id is not None else None
+        # 自定义文件名是单选时的一次性选项，不进全局配置。清洗后为空要让位给命名规则
+        custom_name = pick_option(options, "custom_file_name", "")
+        task_info.Naming.custom_name = formatter.sanitize_custom_name(custom_name) or None
 
     def __update_file_name_info(self, task_info: TaskInfo):
         formatter = FileNameFormatter()
         formatter.set_variable_data(task_info)
 
-        if task_info.Naming.rule:
+        if task_info.Naming.custom_name:
+            # 只读建任务时固化下来的自定义文件名。与命名规则一样，后续
+            # _update_media_info() 重算文件名时仍必须用它
+            formatter.set_custom_name(task_info.Naming.custom_name)
+
+        elif task_info.Naming.rule:
             # 只读建任务时固化下来的规则。下载开始后的二次格式化绝不能再回头
             # 去看全局状态，否则排队期间用户的新选择会改写这条任务的落盘路径
             formatter.set_rule(task_info.Naming.rule)
@@ -280,6 +288,12 @@ class TaskManager:
 
     def create(self, episode_info_list: List[dict], show_toast: bool = False, options: dict = None):
         task_info_list = []
+
+        # 自定义文件名一次只对应一个文件。列表条目二次解析后可能变成多个视频
+        # （收藏夹里分P视频等），此时整批共用一个名字会互相覆盖，宁可不传，
+        # 让它们回到各自选定的命名规则
+        if options and options.get("custom_file_name") and len(episode_info_list) != 1:
+            options = {key: value for key, value in options.items() if key != "custom_file_name"}
 
         for episode_info in episode_info_list:
             numbering_token = None

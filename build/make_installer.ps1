@@ -1,4 +1,4 @@
-﻿# 一键构建 Bili23 Downloader_CX35K 安装包
+# 一键构建 Bili23 Downloader_CX35K 安装包
 #
 # 用法示例：
 #   powershell -ExecutionPolicy Bypass -File build\make_installer.ps1 `
@@ -15,7 +15,7 @@ param(
     [string]$LoaderPath = "",
     [string]$InnoSetupDir = "D:\Inno Setup\Inno Setup 6",
     [string]$OutputDir = "",
-    [string]$AppVersion = "2.20.0"
+    [string]$AppVersion = "2.21.0"
 )
 
 $ErrorActionPreference = "Stop"

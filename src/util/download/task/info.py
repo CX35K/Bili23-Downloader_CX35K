@@ -198,6 +198,11 @@ class NamingInfo(InfoBase):
     rule: str = None
     type_id: int = None
 
+    # 本次下载在「下载选项」里单独输入的文件名（已清洗，不含扩展名）。
+    # 只有单选时才可能非空；留空时仍走上面的命名规则。与 rule 一样在
+    # 创建任务时固化，排队期间再改输入框不会影响到已入队的任务
+    custom_name: str = None
+
 @dataclass
 class TaskInfo:
     Basic: BasicInfo = field(default_factory = BasicInfo)

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Bili23 Downloader GUI 2.20.0 —— 开发/修改用启动器
+Bili23 Downloader GUI 2.21.0 —— 开发/修改用启动器
 
 用途：
     不修改、不重签 Bili23.exe，直接用官方安装目录里的 Python 3.13 运行时 +

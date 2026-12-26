@@ -3,7 +3,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QFontMetrics
 
 from qfluentwidgets import (
-    FluentIcon, SettingCard, ComboBox
+    FluentIcon, SettingCard, ComboBox, LineEdit
 )
 
 from gui.component.setting.card import ExpandGroupSettingCard
@@ -15,7 +15,7 @@ from util.common.data import (
     reversed_convention_type_map
 )
 from util.common.naming_rules import display_name
-from util.common.translator import Translator
+from util.common.translator import Translator, localize
 from util.common.enum import MediaType
 from util.common.runtime import runtime
 
@@ -261,6 +261,66 @@ def fill_rule_choice(choice: ComboBox, type_id: int):
             choice.setCurrentText(name)
 
     return bool(rule_list)
+
+class FileNameCard(SettingCard):
+    """
+    下载时一次性使用的文件名
+
+    只在点击「下载所选项目」弹出的下载选项里出现。单选时默认填入该条目的标题，
+    用户可直接使用或改成别的名字；留空则回落到下面的命名规则。多选时整批条目
+    共用同一个名字会互相覆盖，因此这里只允许单选自定义，多选置灰并说明原因。
+    """
+
+    def __init__(self, selected_count: int, selected_title: str = "", allow_custom: bool = True, parent = None):
+        if selected_count == 1 and allow_custom:
+            content = localize(
+                "下载时使用的文件名（扩展名自动添加），留空则按命名规则命名",
+                "下載時使用的檔案名稱（副檔名自動加上），留空則依命名規則命名",
+                "File name used for this download (extension added automatically); leave empty to use the naming rules"
+            )
+        elif selected_count == 1:
+            content = localize(
+                "该条目解析后可能包含多个视频，不能自定义文件名，将按命名规则命名",
+                "該項目解析後可能包含多個影片，不能自訂檔案名稱，將依命名規則命名",
+                "This item may resolve to multiple videos, so a custom file name is not available; the naming rules will be used"
+            )
+        elif selected_count > 1:
+            content = localize(
+                "{count} 个项目被选中，一次只能为单个项目自定义文件名",
+                "{count} 個項目被選取，一次只能為單一項目自訂檔案名稱",
+                "{count} items selected; a custom file name can only be used for one item at a time"
+            ).format(count = selected_count)
+        else:
+            content = localize(
+                "请先勾选要下载的项目",
+                "請先勾選要下載的項目",
+                "Select the items to download first"
+            )
+
+        super().__init__(FluentIcon.EDIT, localize("文件名", "檔案名稱", "File Name"), content, parent)
+
+        self.name_edit = LineEdit(self)
+        self.name_edit.setMinimumWidth(240)
+        self.name_edit.setMaxLength(200)
+        self.name_edit.setClearButtonEnabled(True)
+
+        if selected_count == 1 and allow_custom:
+            self.name_edit.setText(selected_title or "")
+            self.name_edit.setPlaceholderText(localize("留空则按命名规则命名", "留空則依命名規則命名", "Leave empty to use the naming rules"))
+        else:
+            self.name_edit.setEnabled(False)
+            self.name_edit.setPlaceholderText(localize("不可用", "不可用", "Not available"))
+
+        self.hBoxLayout.addWidget(self.name_edit, 0, Qt.AlignmentFlag.AlignRight)
+        self.hBoxLayout.addSpacing(16)
+
+    @property
+    def custom_file_name(self):
+        """本次要使用的文件名；未启用或留空时返回 None，交回命名规则处理"""
+        if not self.name_edit.isEnabled():
+            return None
+
+        return self.name_edit.text().strip() or None
 
 class NamingConventionCard(SettingCard):
     def __init__(self, type_id = None, parent = None):
